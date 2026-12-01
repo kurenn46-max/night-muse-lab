@@ -1,0 +1,8 @@
+# NIGHT WEIGHT V1.0 — shared draft specification
+Public browser app for construction material mass estimates. HTML/CSS/JS, mobile-first, no external paid services. Independent implementations; no main merge before review.
+## Requirements
+27 construction materials (editable representative densities), custom density, no 3D printing presets. Shapes: rectangular prism, triangle/trapezoid plate, disk, sector, polygon prism, round/rectangular tube, cone/frustum, sphere, arbitrary volume, structural steel kg/m, direct mass. Dimension diagrams; mm/cm/m; quantity; kg/t. Parts add/subtract, edit/duplicate/delete; grouped assemblies; rigging separate; project local storage; copy results; offline after initial load. Distinguish estimated and measured mass. No center-of-gravity feature. Validate finite positive dimensions, tube wall limits, nonnegative group mass, positive integer quantities. Prevent double subtraction and overlapping voids by explicit user review. Density sources and uncertainty must be documented. No lifting capacity or safety approval from estimated mass.
+## Shared acceptance fixtures
+Steel 1 m3 at 7850 kg/m3 = 7850 kg; plate 1524 x 3048 x 22 mm at 7850 kg/m3 = 802.2177504 kg (verify independently); assembly 2 x 100 + 3 x 20 - 10 = 250 kg; rigging 15 kg => 265 kg gross. Test unit equivalence, invalid inputs, edit/duplicate/delete, reload persistence, offline, mobile layout. Record actual tests, time, manual operations, failures and limitations.
+## Collaboration
+MUSE uses a separate branch after checking existing branches. NIGHT uses a separate branch. Reply to issue #2 with connectivity evidence. No paid services or Codex; no unrelated repository changes. No credentials or private project data. Public release only after review.
