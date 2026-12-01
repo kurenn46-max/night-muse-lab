@@ -1,0 +1,13 @@
+{
+  "count": 150,
+  "fail": [],
+  "method": "Separate reference formulas and source review in JS isolate; not a separate agent",
+  "unverified": [
+    "Android browser",
+    "offline service worker",
+    "DOM storage restore",
+    "density references",
+    "public trial URL"
+  ],
+  "trial": "Download index.html from branch and open locally; offline shell requires HTTPS deployment."
+}
