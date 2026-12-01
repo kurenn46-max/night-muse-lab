@@ -1,0 +1,80 @@
+{
+  "results": [
+    {
+      "n": "鉄板",
+      "actual": 802.2177504,
+      "expected": 802.2177504,
+      "pass": true
+    },
+    {
+      "n": "木材",
+      "actual": 11.4,
+      "expected": 11.4,
+      "pass": true
+    },
+    {
+      "n": "丸棒",
+      "actual": 61.653755826699694,
+      "expected": 61.653755826699694,
+      "pass": true
+    },
+    {
+      "n": "管",
+      "actual": 11.71421360707294,
+      "expected": 11.714213607072956,
+      "pass": true
+    },
+    {
+      "n": "角管",
+      "actual": 14.915,
+      "expected": 14.915000000000019,
+      "pass": true
+    },
+    {
+      "n": "U字",
+      "actual": 112.5,
+      "expected": 112.5,
+      "pass": true
+    },
+    {
+      "n": "L型",
+      "actual": 81.25,
+      "expected": 81.25,
+      "pass": true
+    },
+    {
+      "n": "H鋼近似",
+      "actual": 29.83,
+      "expected": 29.83,
+      "pass": true
+    },
+    {
+      "n": "合算",
+      "actual": 39,
+      "expected": 39,
+      "pass": true
+    },
+    {
+      "n": "過大肉厚",
+      "pass": true
+    },
+    {
+      "n": "負寸法",
+      "pass": true
+    },
+    {
+      "n": "無限",
+      "pass": true
+    },
+    {
+      "n": "小数数量",
+      "pass": true
+    },
+    {
+      "n": "負吊具",
+      "pass": true
+    }
+  ],
+  "elapsedMs": 4440,
+  "scope": "JS core executed in tool isolate; browser and independent reviewer not tested"
+}
