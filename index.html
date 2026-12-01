@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NIGHT WEIGHT V1.0 — 重量計算</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;background:#f4f6f8;color:#111;line-height:1.5}
+header{background:#0b3d5c;color:#fff;padding:12px 14px}
+header h1{font-size:18px;margin:0}
+header p{margin:2px 0 0;font-size:12px;opacity:.9}
+main{max-width:760px;margin:0 auto;padding:12px 12px 40px}
+.card{background:#fff;border:1px solid #d8dee3;border-radius:10px;padding:12px;margin-bottom:12px}
+h2{font-size:16px;margin:0 0 8px}
+label{display:block;font-size:13px;margin:8px 0 2px}
+input,select,textarea{width:100%;padding:9px 10px;font-size:16px;border:1px solid #b9c4cc;border-radius:8px;background:#fff}
+input[type=number]{font-variant-numeric:tabular-nums}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+button{padding:10px 14px;font-size:15px;border-radius:8px;border:1px solid #0b3d5c;background:#0b3d5c;color:#fff;cursor:pointer}
+button.secondary{background:#fff;color:#0b3d5c}
+button.danger{background:#fff;color:#a00;border-color:#a00}
+button.small{padding:6px 9px;font-size:13px}
+.err{color:#a00;font-weight:700}
+.warn{color:#8a5a00;font-weight:700}
+.muted{color:#555;font-size:12px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{border-bottom:1px solid #e2e7eb;padding:6px 4px;text-align:left;vertical-align:top}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.total{font-size:20px;font-weight:700}
+svg.diagram{width:100%;max-width:340px;height:auto;border:1px solid #d8dee3;background:#fbfcfd}
+.note{border:2px solid #a00;background:#fff5f5;padding:10px;border-radius:8px;font-weight:700}
+@media (max-width:480px){.row,.row3{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<header>
+<h1>NIGHT WEIGHT V1.0</h1>
+<p>クレーン・建築・土木現場向け 比重・重量計算（異形物パーツ積算）</p>
+</header>
+<main>
+<div class="note">注意：このアプリは推定・実測の重量計算です。吊り上げの安全判定ではありません。重心・クレーン能力の計算はしません。</div>
+
+<section class="card">
+<h2>1. パーツを追加する</h2>
+<label>形状
+<select id="f-shape">
+<option value="rectangular">直方体（板・角材）</option>
+<option value="triangular">三角柱</option>
+<option value="trapezoidal">台形柱</option>
+<option value="circular">円柱（丸鋼・丸棒）</option>
+<option value="sector">扇形柱</option>
+<option value="polygon">多角形柱（正多角形）</option>
+<option value="round-hollow">丸パイプ（中空円筒）</option>
+<option value="rect-hollow">角パイプ（中空角筒）</option>
+<option value="cone">円錐</option>
+<option value="frustum">円錐台</option>
+<option value="sphere">球</option>
+<option value="arbitrary">任意体積</option>
+<option value="section">規格形鋼（kg/m）</option>
+<option value="direct">直接質量（既知の質量）</option>
+</select></label>
+
+<label>板プリセット（直方体・鋼材に適用）
+<select id="f-preset">
+<option value="">（プリセットなし）</option>
+<option value="1000,1000,10">鉄板 1000×1000×10 mm</option>
+<option value="1000,2000,6">鉄板 1000×2000×6 mm</option>
+<option value="1000,2000,9">鉄板 1000×2000×9 mm</option>
+<option value="1219,2438,12">鉄板 1219×2438×12 mm</option>
+<option value="100,100,1000">角鋼 100×100×1000 mm</option>
+</select></label>
+
+<div id="f-dims"></div>
+<div id="f-diagram"></div>
+
+<div class="row">
+<div><label>寸法の単位
+<select id="f-unit"><option value="mm">mm</option><option value="cm">cm</option><option value="m">m</option></select></label></div>
+<div><label>数量（個）
+<input id="f-qty" type="number" min="1" step="1" value="1"></label></div>
+</div>
+
+<label>材料
+<select id="f-material"></select></label>
+<div class="row">
+<div><label>比重（g/cm³・編集可）
+<input id="f-density" type="number" step="0.01" min="0.01"></label></div>
+<div><label>推定 / 実測
+<select id="f-est"><option value="推定">推定</option><option value="実測">実測</option></select></label></div>
+</div>
+
+<label>グループ名（任意）
+<input id="f-group" type="text" placeholder="例：A架台"></label>
+<label>パーツ名
+<input id="f-name" type="text" placeholder="例：天板"></label>
+
+<div class="row">
+<div><label>加算 / 減算
+<select id="f-kind"><option value="add">加算（+）</option><option value="subtract">減算（−・空洞/切欠）</option></select></label></div>
+<div><label>減算の親パーツ
+<select id="f-parent"><option value="">（加算のとき不要）</option></select></label></div>
+</div>
+<p id="f-error" class="err"></p>
+<p><button id="btn-add">パーツを追加</button>
+<button id="btn-clear-form" class="secondary">入力をクリア</button></p>
+<p class="muted">比重は暫定値です。バルク材（砂・土・砕石など）は含水・締固めで密度が変わります。出典の明記は材料一覧を参照してください。3Dプリンタ材料は含みません。</p>
+</section>
+
+<section class="card">
+<h2>2. パーツ一覧と積算</h2>
+<div id="parts-list"><p class="muted">パーツはまだありません。</p></div>
+<h2>集計</h2>
+<div id="summary"></div>
+<div class="row">
+<div><label>吊り具質量（kg）
+<input id="f-rigging" type="number" step="0.01" min="0" value="0"></label></div>
+<div><label>プロジェクト名
+<input id="f-project" type="text" value="NIGHT WEIGHT V1.0"></label></div>
+</div>
+<p><button id="btn-save">ローカル保存</button>
+<button id="btn-load" class="secondary">保存を読み込む</button>
+<button id="btn-copy" class="secondary">結果をコピー</button>
+<button id="btn-clear-all" class="danger">全パーツ削除</button></p>
+<p id="save-msg" class="muted"></p>
+</section>
+
+<section class="card">
+<h2>材料一覧（比重 g/cm³・暫定値）</h2>
+<div id="material-table"></div>
+<p class="muted">出典：一般的な公称比重（鋼 7.85 など）。実測値と異なる場合があります。バルク材は含水・粒度・締固めで変動します。正式な値は材料証明書・実測で確認してください。</p>
+</section>
+</main>
+<script>
+"use strict";
+/* ===== Pure logic (testable in Node) ===== */
+const MATERIALS = [
+["steel","鋼",7.85],["SUS304","SUS304",7.93],["SUS316","SUS316",7.98],
+["aluminium","アルミニウム",2.70],["cast iron","鋳鉄",7.20],["copper","銅",8.96],
+["brass","真鍮",8.50],["lead","鉛",11.34],["zinc","亜鉛",7.14],
+["concrete","コンクリート",2.30],["reinforced concrete","鉄筋コンクリート",2.50],
+["mortar","モルタル",2.10],["ALC","ALC",0.50],["asphalt","アスファルト",2.35],
+["granite","花崗岩",2.65],["marble","大理石",2.70],["glass","ガラス",2.50],
+["dry sand","乾燥砂",1.60],["wet sand","湿潤砂",1.90],["soil","土",1.80],
+["crushed stone","砕石",1.60],["cedar","杉",0.38],["cypress","ヒノキ",0.44],
+["plywood","合板",0.60],["water","水",1.00],["rigid PVC","硬質塩ビ",1.40],["rubber","ゴム",1.20]
+];
+const UNIT_TO_MM = { mm:1, cm:10, m:1000 };
+function toMm(v, unit){ return v * (UNIT_TO_MM[unit] || 1); }
+function isFiniteNumber(v){ return typeof v === "number" && Number.isFinite(v); }
+function mustPositive(v, name){
+  if(!isFiniteNumber(v) || v <= 0) throw new Error(name + "は正の数で入力してください");
+  return v;
+}
+function mustQty(q){
+  if(!isFiniteNumber(q) || !Number.isInteger(q) || q < 1) throw new Error("数量は1以上の整数で入力してください");
+  return q;
+}
+/* dims are raw values in the selected unit; returns volume in mm^3 */
+function volumeMm3(shape, d, unit){
+  const m = (v)=> toMm(mustPositive(v, "寸法"), unit);
+  switch(shape){
+    case "rectangular": return m(d.l) * m(d.w) * m(d.h);
+    case "triangular": return 0.5 * m(d.base) * m(d.triH) * m(d.len);
+    case "trapezoidal": return 0.5 * (m(d.top) + m(d.bottom)) * m(d.h) * m(d.len);
+    case "circular": return Math.PI * Math.pow(m(d.dia)/2, 2) * m(d.len);
+    case "sector": {
+      if(!isFiniteNumber(d.angle) || d.angle <= 0 || d.angle > 360) throw new Error("扇形の角度は0より大きく360以下で入力してください");
+      return Math.PI * Math.pow(m(d.r), 2) * (d.angle/360) * m(d.len);
+    }
+    case "polygon": {
+      if(!isFiniteNumber(d.n) || !Number.isInteger(d.n) || d.n < 3) throw new Error("多角形の辺数は3以上の整数で入力してください");
+      const s = m(d.side);
+      return (d.n * Math.pow(s,2) / (4 * Math.tan(Math.PI/d.n))) * m(d.len);
+    }
+    case "round-hollow": {
+      const ro = m(d.dia)/2, t = m(d.wall);
+      if(!(t < ro)) throw new Error("壁厚が半径以上です。壁厚は半径より小さくしてください");
+      return Math.PI * (Math.pow(ro,2) - Math.pow(ro-t,2)) * m(d.len);
+    }
+    case "rect-hollow": {
+      const w = m(d.w), h = m(d.h), t = m(d.wall);
+      if(!(2*t < Math.min(w,h))) throw new Error("壁厚が大きすぎます。壁厚の2倍は外形の短辺より小さくしてください");
+      return (w*h - (w-2*t)*(h-2*t)) * m(d.len);
+    }
+    case "cone": return (1/3) * Math.PI * Math.pow(m(d.r),2) * m(d.h);
+    case "frustum": {
+      const r1 = m(d.r1), r2 = m(d.r2);
+      return (1/3) * Math.PI * m(d.h) * (r1*r1 + r1*r2 + r2*r2);
+    }
+    case "sphere": return (4/3) * Math.PI * Math.pow(m(d.r),3);
+    case "arbitrary": return mustPositive(d.volumeMm3, "体積");
+    case "section": return null; /* mass computed from kg/m */
+    case "direct": return null;
+    default: throw new Error("未知の形状です");
+  }
+}
+function massKg(shape, d, density, unit){
+  if(!isFiniteNumber(density) || density <= 0) throw new Error("比重は正の数で入力してください");
+  if(shape === "direct"){ return mustPositive(d.massKg, "質量"); }
+  if(shape === "section"){
+    if(!isFiniteNumber(d.kgPerM) || d.kgPerM <= 0) throw new Error("kg/mは正の数で入力してください");
+    return d.kgPerM * toMm(mustPositive(d.len, "長さ"), unit) / 1000;
+  }
+  return volumeMm3(shape, d, unit) * density / 1e6;
+}
+/* part: {id,name,shape,dims,unit,qty,density,material,est,kind,parentId,group} */
+function partMassKg(p){
+  const one = massKg(p.shape, p.dims, p.density, p.unit);
+  return one * mustQty(p.qty);
+}
+function validateParts(parts){
+  const errors = [], warnings = [];
+  const byId = {};
+  parts.forEach(p => { byId[p.id] = p; });
+  parts.forEach(p => {
+    try { partMassKg(p); } catch(e){ errors.push((p.name||p.id) + ": " + e.message); return; }
+    if(p.kind === "subtract"){
+      if(!p.parentId || !byId[p.parentId]) errors.push((p.name||p.id) + ": 減算の親パーツが指定されていません");
+      else if(byId[p.parentId].kind === "subtract") errors.push((p.name||p.id) + ": 減算の親は加算パーツにしてください");
+      else {
+        const parentMass = partMassKg(byId[p.parentId]);
+        const myMass = partMassKg(p);
+        if(myMass > parentMass) errors.push((p.name||p.id) + ": 減算質量（" + myMass.toFixed(3) + " kg）が親パーツの質量（" + parentMass.toFixed(3) + " kg）を超えています");
+      }
+    }
+  });
+  const subByParent = {};
+  parts.forEach(p => { if(p.kind === "subtract" && p.parentId){ (subByParent[p.parentId] = subByParent[p.parentId] || []).push(p); } });
+  Object.keys(subByParent).forEach(pid => {
+    if(subByParent[pid].length >= 2) warnings.push("親パーツ「" + (byId[pid].name||pid) + "」に減算が" + subByParent[pid].length + "件あります。重なる空洞の可能性があります。");
+  });
+  return { errors, warnings };
+}
+function totals(parts, riggingKg){
+  const v = validateParts(parts);
+  let payload = 0;
+  const byGroup = {};
+  parts.forEach(p => {
+    const m = partMassKg(p) * (p.kind === "subtract" ? -1 : 1);
+    payload += m;
+    const g = p.group || "（グループなし）";
+    byGroup[g] = (byGroup[g] || 0) + m;
+  });
+  if(!isFiniteNumber(riggingKg) || riggingKg < 0) throw new Error("吊り具質量は0以上の数で入力してください");
+  return { payloadKg: payload, riggingKg: riggingKg, totalKg: payload + riggingKg, byGroup, errors: v.errors, warnings: v.warnings };
+}
+function serializeProject(project){ return JSON.stringify(project); }
+function deserializeProject(json){
+  const p = JSON.parse(json);
+  if(!p || !Array.isArray(p.parts)) throw new Error("保存データの形式が不正です");
+  p.parts.forEach(part => { partMassKg(part); mustQty(part.qty); });
+  const v = validateParts(p.parts);
+  if(v.errors.length) throw new Error("保存データの検証に失敗しました: " + v.errors.join("; "));
+  return p;
+}
+function fmtKg(kg){ return kg.toLocaleString("ja-JP", { maximumFractionDigits: 3 }) + " kg"; }
+function fmtT(kg){ return (kg/1000).toLocaleString("ja-JP", { maximumFractionDigits: 6 }) + " t"; }
+globalThis.NW = { MATERIALS, UNIT_TO_MM, toMm, volumeMm3, massKg, partMassKg, validateParts, totals, serializeProject, deserializeProject, fmtKg, fmtT };
+
+/* ===== UI (browser only) ===== */
+if (typeof document !== "undefined") {
+const $ = id => document.getElementById(id);
+const SHAPE_FIELDS = {
+  rectangular: [["l","長さ"],["w","幅"],["h","高さ（厚さ）"]],
+  triangular: [["base","底辺"],["triH","三角形の高さ"],["len","長さ"]],
+  trapezoidal: [["top","上底"],["bottom","下底"],["h","高さ"],["len","長さ"]],
+  circular: [["dia","直径"],["len","長さ"]],
+  sector: [["r","半径"],["angle","角度（度）"],["len","長さ"]],
+  polygon: [["n","辺数"],["side","一辺の長さ"],["len","長さ"]],
+  "round-hollow": [["dia","外径"],["wall","壁厚"],["len","長さ"]],
+  "rect-hollow": [["w","外幅"],["h","外高さ"],["wall","壁厚"],["len","長さ"]],
+  cone: [["r","半径"],["h","高さ"]],
+  frustum: [["r1","下半径"],["r2","上半径"],["h","高さ"]],
+  sphere: [["r","半径"]],
+  arbitrary: [["volumeMm3","体積（mm³）"]],
+  section: [["kgPerM","kg/m"],["len","長さ"]],
+  direct: [["massKg","質量（kg）"]]
+};
+const SHAPE_LABEL = {rectangular:"直方体",triangular:"三角柱",trapezoidal:"台形柱",circular:"円柱",sector:"扇形柱",polygon:"多角形柱","round-hollow":"丸パイプ","rect-hollow":"角パイプ",cone:"円錐",frustum:"円錐台",sphere:"球",arbitrary:"任意体積",section:"規格形鋼",direct:"直接質量"};
+let parts = [];
+let editingId = null;
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function renderMaterialSelect(){
+  $("f-material").innerHTML = MATERIALS.map(m => `<option value="${m[0]}" data-d="${m[2]}">${esc(m[1])}（${m[0]}・${m[2]}）</option>`).join("");
+  $("f-density").value = MATERIALS[0][2];
+  $("material-table").innerHTML = "<table><tr><th>材料</th><th>比重</th></tr>" + MATERIALS.map(m => `<tr><td>${esc(m[1])}（${esc(m[0])}）</td><td class="num">${m[2]}</td></tr>`).join("") + "</table>";
+}
+function renderDims(){
+  const shape = $("f-shape").value;
+  const unit = $("f-unit").value;
+  const fields = SHAPE_FIELDS[shape] || [];
+  $("f-dims").innerHTML = fields.map(([k,label]) => {
+    const u = (shape==="arbitrary" && k==="volumeMm3") ? "mm³" : (shape==="direct" && k==="massKg") ? "kg" : (shape==="section" && k==="kgPerM") ? "kg/m" : (k==="angle" ? "度" : unit);
+    return `<label>${esc(label)}（${u}）<input data-dim="${k}" type="number" step="any" min="0"></label>`;
+  }).join("");
+  $("f-diagram").innerHTML = diagramSvg(shape);
+}
+function diagramSvg(shape){
+  const t = {rectangular:"直方体：長さ×幅×高さ",triangular:"三角柱：底辺×高さ÷2×長さ",trapezoidal:"台形柱：（上底＋下底）÷2×高さ×長さ",circular:"円柱：π×(直径÷2)²×長さ",sector:"扇形柱：π×半径²×角度÷360×長さ",polygon:"多角形柱：正多角形の面積×長さ","round-hollow":"丸パイプ：π×(外半径²−内半径²)×長さ","rect-hollow":"角パイプ：(外幅×外高さ−内幅×内高さ)×長さ",cone:"円錐：π×半径²×高さ÷3",frustum:"円錐台：π×高さ÷3×(下半径²＋下半径×上半径＋上半径²)",sphere:"球：4÷3×π×半径³",arbitrary:"任意体積：体積×比重",section:"規格形鋼：kg/m×長さ",direct:"直接質量：既知の質量"}[shape] || "";
+  const shapes = {
+    rectangular:'<rect x="60" y="40" width="180" height="100" fill="#cfe3ef" stroke="#0b3d5c"/>',
+    circular:'<circle cx="150" cy="90" r="60" fill="#cfe3ef" stroke="#0b3d5c"/>',
+    sphere:'<circle cx="150" cy="90" r="60" fill="#cfe3ef" stroke="#0b3d5c"/>',
+    cone:'<polygon points="150,20 90,150 210,150" fill="#cfe3ef" stroke="#0b3d5c"/>',
+    triangular:'<polygon points="60,150 150,40 240,150" fill="#cfe3ef" stroke="#0b3d5c"/>',
+    trapezoidal:'<polygon points="100,50 200,50 240,150 60,150" fill="#cfe3ef" stroke="#0b3d5c"/>'
+  };
+  const body = shapes[shape] || '<rect x="60" y="50" width="180" height="90" fill="#eef2f4" stroke="#0b3d5c" stroke-dasharray="5 4"/>';
+  return `<svg class="diagram" viewBox="0 0 300 180" role="img" aria-label="寸法図">${body}<text x="150" y="172" text-anchor="middle" font-size="12">${esc(t)}</text></svg>`;
+}
+function readForm(){
+  const shape = $("f-shape").value;
+  const dims = {};
+  document.querySelectorAll("[data-dim]").forEach(el => {
+    const v = el.value === "" ? NaN : Number(el.value);
+    dims[el.dataset.dim] = v;
+  });
+  return {
+    id: editingId || ("p" + Date.now().toString(36) + Math.floor(Math.random()*1000)),
+    name: $("f-name").value.trim() || SHAPE_LABEL[shape],
+    shape, dims, unit: $("f-unit").value,
+    qty: Number($("f-qty").value),
+    material: $("f-material").value,
+    density: Number($("f-density").value),
+    est: $("f-est").value,
+    kind: $("f-kind").value,
+    parentId: $("f-parent").value || null,
+    group: $("f-group").value.trim()
+  };
+}
+function refreshParentOptions(){
+  const adds = parts.filter(p => p.kind !== "subtract");
+  $("f-parent").innerHTML = '<option value="">（加算のとき不要）</option>' + adds.map(p => `<option value="${p.id}">${esc(p.name)}（${fmtKg(partMassKg(p))}）</option>`).join("");
+}
+function render(){
+  refreshParentOptions();
+  const list = $("parts-list");
+  if(!parts.length){ list.innerHTML = '<p class="muted">パーツはまだありません。</p>'; }
+  else {
+    list.innerHTML = "<table><tr><th>パーツ</th><th>質量</th><th>操作</th></tr>" + parts.map(p => {
+      let m;
+      try { m = partMassKg(p); } catch(e){ m = NaN; }
+      return `<tr><td>${p.kind==="subtract"?"− ":"＋ "}${esc(p.name)}<br><span class="muted">${esc(SHAPE_LABEL[p.shape])}・${esc(p.material)}・比重${p.density}・数量${p.qty}・${esc(p.est)}${p.group? "・グループ " + esc(p.group):""}${p.parentId? "・親: " + esc((parts.find(x=>x.id===p.parentId)||{}).name||""):""}</span></td><td class="num">${Number.isFinite(m)? fmtKg(m):"計算不可"}</td><td><button class="small secondary" data-edit="${p.id}">編集</button> <button class="small secondary" data-dup="${p.id}">複製</button> <button class="small danger" data-del="${p.id}">削除</button></td></tr>`;
+    }).join("") + "</table>";
+  }
+  const rigging = Number($("f-rigging").value || 0);
+  const sum = $("summary");
+  try {
+    const t = totals(parts, rigging);
+    let html = "";
+    if(t.errors.length) html += '<p class="err">' + t.errors.map(esc).join("<br>") + "</p>";
+    if(t.warnings.length) html += '<p class="warn">' + t.warnings.map(esc).join("<br>") + "</p>";
+    html += `<p>積載質量（加算−減算）：<span class="total">${fmtKg(t.payloadKg)}</span>（${fmtT(t.payloadKg)}）</p>`;
+    html += `<p>吊り具質量：${fmtKg(t.riggingKg)}</p>`;
+    html += `<p>合計質量（積載＋吊り具）：<span class="total">${fmtKg(t.totalKg)}</span>（${fmtT(t.totalKg)}）</p>`;
+    html += "<p class='muted'>グループ別：</p><ul>" + Object.keys(t.byGroup).map(g => `<li>${esc(g)}：${fmtKg(t.byGroup[g])}</li>`).join("") + "</ul>";
+    sum.innerHTML = html;
+  } catch(e){ sum.innerHTML = '<p class="err">' + esc(e.message) + "</p>"; }
+  list.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => { const p = parts.find(x => x.id === b.dataset.edit); if(!p) return; editingId = p.id; fillForm(p); });
+  list.querySelectorAll("[data-dup]").forEach(b => b.onclick = () => { const p = parts.find(x => x.id === b.dataset.dup); if(!p) return; const c = JSON.parse(JSON.stringify(p)); c.id = "p" + Date.now().toString(36); c.name = p.name + "（複製）"; parts.push(c); render(); });
+  list.querySelectorAll("[data-del]").forEach(b => b.onclick = () => { parts = parts.filter(x => x.id !== b.dataset.del); parts.forEach(x => { if(x.parentId === b.dataset.del) x.parentId = null; }); render(); });
+}
+function fillForm(p){
+  $("f-shape").value = p.shape; renderDims();
+  document.querySelectorAll("[data-dim]").forEach(el => { if(p.dims[el.dataset.dim] != null) el.value = p.dims[el.dataset.dim]; });
+  $("f-unit").value = p.unit; $("f-qty").value = p.qty; $("f-material").value = p.material;
+  $("f-density").value = p.density; $("f-est").value = p.est; $("f-group").value = p.group || "";
+  $("f-name").value = p.name; $("f-kind").value = p.kind; $("f-parent").value = p.parentId || "";
+  $("btn-add").textContent = "編集を保存";
+  window.scrollTo({top:0, behavior:"smooth"});
+}
+$("f-shape").addEventListener("change", renderDims);
+$("f-unit").addEventListener("change", renderDims);
+$("f-material").addEventListener("change", e => { const opt = e.target.selectedOptions[0]; if(opt) $("f-density").value = opt.dataset.d; });
+$("f-preset").addEventListener("change", e => {
+  if(!e.target.value) return;
+  const [l,w,h] = e.target.value.split(",").map(Number);
+  $("f-shape").value = "rectangular"; $("f-material").value = "steel"; $("f-density").value = 7.85; $("f-unit").value = "mm";
+  renderDims();
+  const set = (k,v) => { const el = document.querySelector(`[data-dim="${k}"]`); if(el) el.value = v; };
+  set("l",l); set("w",w); set("h",h);
+});
+$("btn-add").addEventListener("click", () => {
+  const p = readForm();
+  $("f-error").textContent = "";
+  try {
+    partMassKg(p);
+    const trial = editingId ? parts.map(x => x.id===editingId ? p : x) : [...parts, p];
+    const v = validateParts(trial);
+    if(v.errors.length) throw new Error(v.errors.join(" / "));
+    if(editingId){ parts = trial; editingId = null; $("btn-add").textContent = "パーツを追加"; }
+    else parts.push(p);
+    render();
+  } catch(e){ $("f-error").textContent = e.message; }
+});
+$("btn-clear-form").addEventListener("click", () => { editingId = null; $("btn-add").textContent = "パーツを追加"; $("f-name").value=""; $("f-group").value=""; $("f-qty").value=1; $("f-kind").value="add"; renderDims(); });
+$("f-rigging").addEventListener("input", render);
+$("btn-save").addEventListener("click", () => {
+  try {
+    const project = { name: $("f-project").value, riggingKg: Number($("f-rigging").value||0), parts, savedAt: new Date().toISOString() };
+    localStorage.setItem("night-weight-v1", serializeProject(project));
+    $("save-msg").textContent = "保存しました（ローカル保存）。";
+  } catch(e){ $("save-msg").textContent = "保存に失敗しました: " + e.message; }
+});
+$("btn-load").addEventListener("click", () => {
+  try {
+    const raw = localStorage.getItem("night-weight-v1");
+    if(!raw){ $("save-msg").textContent = "保存データがありません。"; return; }
+    const p = deserializeProject(raw);
+    parts = p.parts; $("f-project").value = p.name || ""; $("f-rigging").value = p.riggingKg || 0;
+    $("save-msg").textContent = "保存データを読み込みました。";
+    render();
+  } catch(e){ $("save-msg").textContent = "読み込みに失敗しました: " + e.message; }
+});
+$("btn-copy").addEventListener("click", async () => {
+  try {
+    const t = totals(parts, Number($("f-rigging").value||0));
+    const text = `NIGHT WEIGHT V1.0\n積載質量: ${fmtKg(t.payloadKg)} (${fmtT(t.payloadKg)})\n吊り具質量: ${fmtKg(t.riggingKg)}\n合計質量: ${fmtKg(t.totalKg)} (${fmtT(t.totalKg)})\nパーツ数: ${parts.length}\n※推定・実測の重量計算です。吊り上げの安全判定ではありません。`;
+    await navigator.clipboard.writeText(text);
+    $("save-msg").textContent = "結果をコピーしました。";
+  } catch(e){ $("save-msg").textContent = "コピーに失敗しました: " + e.message; }
+});
+$("btn-clear-all").addEventListener("click", () => { if(confirm("全パーツを削除しますか？")){ parts = []; render(); } });
+renderMaterialSelect();
+renderDims();
+render();
+if("serviceWorker" in navigator){
+  window.addEventListener("load", () => { navigator.serviceWorker.register("sw.js").catch(() => {}); });
+}
+}
+</script>
+</body>
+</html>
